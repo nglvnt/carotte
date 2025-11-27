@@ -1,6 +1,6 @@
 -module(carotte_ffi).
 
--export([start/9, close/1, open_channel/1, publish/5, consume/4, ack/3, unsubscribe/3,
+-export([start/9, close/1, open_channel/1, basic_qos/2, publish/5, consume/4, ack/3, unsubscribe/3,
          exchange_declare/2, exchange_delete/4, exchange_bind/5, exchange_unbind/5,
          queue_declare/7, queue_delete/5, queue_bind/5, queue_unbind/4, queue_purge/3,
          header_value_to_header_tuple/1]).
@@ -251,6 +251,28 @@ open_channel(Client) ->
       {ok, #channel{pid = ChannelPid}};
     {error, Error} ->
       convert_error(Error)
+  end.
+
+-record('basic.qos', {prefetch_size = 0, prefetch_count = 0, global = false}).
+
+basic_qos(Channel, Settings) ->
+  try
+    case amqp_channel:call(Channel#channel.pid,
+                           #'basic.qos'{prefetch_size = proplists:get_value(prefetch_size, Settings, 0),
+                                        prefetch_count = proplists:get_value(prefetch_count, Settings, 0),
+                                        global = proplists:get_value(global, Settings, false)}) of
+      ok ->
+        {ok, nil};
+      {'basic.qos_ok'} ->
+        {ok, nil};
+      Error ->
+        convert_error(Error)
+  end
+  catch
+    exit:Reason ->
+      convert_error(Reason);
+    error:Reason ->
+      convert_error(Reason)
   end.
 
 -record('exchange.declare',
